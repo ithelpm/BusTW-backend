@@ -146,6 +146,27 @@ pub struct N1Data {
     pub rec_time: String,
 }
 
+/// S1 – static stop list for a route (StopOfRoute).
+/// Unlike the real-time endpoints this returns a plain JSON array, not a BusWrapper.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "PascalCase")]
+pub struct StopOfRouteEntry {
+    pub route_uid: String,
+    pub route_name: NameType,
+    pub direction: u8,
+    pub city_code: Option<String>,
+    pub stops: Vec<RouteStop>,
+    pub departure_stop_name_zh: Option<String>,
+    pub destination_stop_name_zh: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "PascalCase")]
+pub struct RouteStop {
+    pub stop_name: NameType,
+    pub stop_sequence: u32,
+}
+
 /// TDX API client. Obtain one with [`TdxClient::new`]; it automatically
 /// refreshes the OAuth2 token before it expires so the server can run
 /// indefinitely without restart.
@@ -298,6 +319,24 @@ impl TdxClient {
             params,
         )
         .await
+    }
+
+    // ── S1: StopOfRoute ──────────────────────────────────────────────────────
+
+    pub async fn stop_of_route(
+        &self,
+        city: &str,
+        route: &str,
+    ) -> Result<Vec<StopOfRouteEntry>, reqwest::Error> {
+        let token = self.ensure_token().await;
+        self.client
+            .get(&format!("{BASE_URL}/v3/Bus/StopOfRoute/City/{city}/{route}"))
+            .bearer_auth(&token)
+            .query(&[("$format", "JSON")])
+            .send()
+            .await?
+            .json()
+            .await
     }
 
     // ── internal helper ──────────────────────────────────────────────────────
